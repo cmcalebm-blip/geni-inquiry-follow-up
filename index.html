@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Geni · Inquiry Follow-up</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081822;color:#f0fbfd;font:16px system-ui;line-height:1.5}main{max-width:580px;margin:auto;padding:22px}h1{line-height:1.1}p{color:#c7e2e8}form,section{border:1px solid #426575;border-radius:16px;background:#102a38;padding:16px;margin-top:15px}label{display:block;margin:10px 0}input,select,textarea,button{font:inherit;color:inherit;border:1px solid #517789;border-radius:9px;background:#0a202c;padding:10px;min-height:44px}input,select,textarea{display:block;width:100%;margin-top:4px}button{background:#90eedf;color:#0a2528;font-weight:700;margin:4px 6px 4px 0}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9ffaf0;outline-offset:2px}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none}
+</style><main><small>GENI · OFFLINE INQUIRY TOOL</small><h1>Reply to an inquiry</h1><p>Turn the facts you have into a reply and one row for your tracker. This tool uses rules, not a live AI model. It doesn’t send, upload, or save your input.</p>
+<form id="f"><label>Work requested<input id="job" maxlength="90" required placeholder="a squealing bike brake"></label><label>Preferred day, not confirmed<select id="day"><option value="">Not given</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></label><label>Internal note (optional)<textarea id="note" maxlength="300" placeholder="Only appears in your tracker"></textarea></label><button type="submit">Make reply and tracker row</button><p id="err" role="status"></p></form>
+<section id="out" hidden><h2>Review before sending</h2><label>Editable reply<textarea id="draft" rows="4"></textarea></label><pre id="track"></pre><button id="dl" type="button">Download tracker CSV</button><small>Nothing has been sent or booked.</small></section></main><script>
+function produce(input){
+ const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001F\u007F]/g,' ').replace(/\s+/g,' ').trim().slice(0,n)
+ const service=clean(input.service,90), day=clean(input.day,45), note=clean(input.note,300)
+ const allowedDays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+ if(!service)return {ok:false,error:'Add the service or work requested.'}
+ if(day&&!allowedDays.includes(day))return {ok:false,error:'Pick an unconfirmed preferred day or leave it blank.'}
+ const timing=day?'I’ll check what we have available for '+day+' and get back to you.':'What day works best for you? I’ll check availability.'
+ return {ok:true,draft:'Thanks for reaching out about '+service+'. '+timing, row:{request:service,preferredDay:day||'Not given',status:'Awaiting availability',nextAction:'Check the schedule before confirming',notes:note}}
+}
+function csv(row){
+ const cells=[row.request,row.preferredDay,row.status,row.nextAction,row.notes]
+ return 'Request,Preferred day,Status,Next action,Notes\r\n'+cells.map(v=>'"'+(/^[=+\-@]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"').join(',')+'\r\n'
+}
+const q=s=>document.querySelector(s);let current
+q('#f').addEventListener('input',()=>{current=null;q('#out').hidden=true;q('#err').textContent=''})
+q('#f').addEventListener('submit',(e)=>{e.preventDefault();const r=produce({service:q('#job').value,day:q('#day').value,note:q('#note').value});if(!r.ok){q('#err').textContent=r.error;return}current=r.row;q('#draft').value=r.draft;q('#track').textContent=[current.status,'Preferred day: '+current.preferredDay,current.nextAction].join('\n');q('#out').hidden=false;q('#err').textContent='Draft ready to review.'})
+q('#dl').addEventListener('click',()=>{if(!current)return;const url=URL.createObjectURL(new Blob([csv(current)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='geni-follow-up.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)})
+</script></html>
